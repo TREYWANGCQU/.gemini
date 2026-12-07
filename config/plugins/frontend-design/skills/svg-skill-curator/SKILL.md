@@ -20,6 +20,7 @@ Vector Skill Architect & Governance Curator (项目局部技能脚手架与生�
 - **前置装配审批门禁 (Scaffold Plan Gate)**：在初次装配 `.agents/skills/<project>-svg-generator/` 或在工作区注入新脚手架文件前，必须向用户呈现目录变更预览、设计令牌结构与拟创建的文件清单，获得用户确认后方可落盘生成。
 - **安全幂等与非破坏性原则**：在执行重新脚手架或版本同步时，**绝对禁止盲目覆盖用户已定制的 `design-tokens.yaml`**。
 - **字阶基线零容忍**：脚手架生成的所有模板、样例及验证脚本，其字阶基线必须严格锁定 $\text{font-size} \ge 12\text{px}$，严禁生成任何包含默认小字号的脚手架资产。
+- **PDF 矢量嵌入与默认字体基线**：脚手架生成的所有模板与校验脚本必须强制固化固有数值宽高（严禁 `width="100%"` 等 `%` 宽高）、`preserveAspectRatio="xMidYMid meet"` 及零 `<filter>`/`<foreignObject>` 约束，防止插入 PDF 后左右拉伸或栅格化模糊；未人工显式指定字体时，默认双栈统一为 `"Arial", "Noto Sans SC", "Noto Sans", sans-serif`（英文 `Arial`、中文 `Noto Sans SC` / `Noto Sans`）。
 - **路径自包含契约**：项目局部生成的脚本与相对路径引用必须基于工作区根目录，严禁在局部资产中硬编码特定机器的绝对物理路径，确保跨平台与团队协同兼容性。
 - **架构隔离**：Curator 仅负责局部技能的脚手架构建与规则编目，日常矢量图绘制交付给项目局部技能与全局 `svg-designer` 执行。
 
@@ -93,7 +94,7 @@ python ./scripts/scaffold.py audit
 ### 3.2 审计判定矩阵
 1. **字阶底线合规**：检测 `design-tokens.yaml` 中是否存在低于 `12px` 的基准字号定义。
 2. **校验引擎版本**：检测本地 `scripts/validate.py` 与全局 `svg-designer/scripts/validate_svg.py` 的哈希与特性一致性。
-3. **空间代偿覆盖率**：检测项目 `SKILL.md` 是否完整继承了三级空间代偿决策（文案精炼 $\to$ `<tspan>` 折行 $\to$ 容器与画布级联外扩）。
+3. **PDF 矢量安全与空间代偿覆盖率**：检测项目 `SKILL.md` 是否完整继承了三级空间代偿决策（文案精炼 $\to$ `<tspan>` 折行 $\to$ 容器与画布级联外扩）以及 PDF 固有尺寸/零滤镜约束。
 
 ---
 

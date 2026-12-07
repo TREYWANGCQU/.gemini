@@ -330,13 +330,83 @@ def load_tokens_config(tokens_path: Optional[str] = None, svg_file_path: Optiona
 
 
 
+def check_pdf_vector_safety(root: ET.Element) -> List[str]:
+    """
+    Verify SVG root dimensions, aspect-ratio lock, and pure-vector purity for PDF embedding:
+    1. Forbid percentage/missing width/height on root <svg> (prevents horizontal stretching).
+    2. Ensure width/height ratio matches viewBox ratio and preserveAspectRatio != 'none'.
+    3. Forbid <filter>, feDropShadow, feGaussianBlur, filter attributes, and <foreignObject>
+       (prevents forced rasterization blurriness in PDF engines).
+    """
+    errors = []
+    width = root.attrib.get('width', '').strip()
+    height = root.attrib.get('height', '').strip()
+    viewbox = root.attrib.get('viewBox', '').strip()
+    par = root.attrib.get('preserveAspectRatio', '').strip()
+
+    if not width or not height or width.endswith('%') or height.endswith('%'):
+        errors.append(
+            f"Root <svg> uses missing or percentage dimensions (width='{width}', height='{height}'). "
+            "Declare explicit numeric width/height matching viewBox (e.g. width='1200' height='800') to prevent PDF stretching."
+        )
+    elif viewbox:
+        try:
+            vb_parts = [float(p) for p in viewbox.replace(',', ' ').split() if p.strip()]
+            w_m = re.match(r'^([\d.]+)\s*(?:px|pt)?$', width, re.IGNORECASE)
+            h_m = re.match(r'^([\d.]+)\s*(?:px|pt)?$', height, re.IGNORECASE)
+            if len(vb_parts) == 4 and vb_parts[2] > 0 and vb_parts[3] > 0 and w_m and h_m:
+                w_num = float(w_m.group(1))
+                h_num = float(h_m.group(1))
+                if h_num > 0:
+                    vb_ratio = vb_parts[2] / vb_parts[3]
+                    wh_ratio = w_num / h_num
+                    if abs(vb_ratio - wh_ratio) > 0.01:
+                        errors.append(
+                            f"Root <svg> width/height ratio ({w_num}x{h_num} = {wh_ratio:.3f}) "
+                            f"does not match viewBox ({vb_parts[2]}x{vb_parts[3]} = {vb_ratio:.3f})."
+                        )
+        except Exception:
+            pass
+
+    if par.lower() == 'none':
+        errors.append(
+            "Root <svg> preserveAspectRatio='none' allows non-uniform stretching; use 'xMidYMid meet'."
+        )
+
+    forbidden_tags = {'filter', 'fedropshadow', 'fegaussianblur', 'foreignobject'}
+    for elem in root.iter():
+        tag_lower = strip_ns(elem.tag).lower()
+        if tag_lower in forbidden_tags:
+            errors.append(
+                f"Forbidden <{strip_ns(elem.tag)}> element detected: triggers PDF rasterization blurriness. "
+                "Use pure vector offset <rect> for shadows and native <text>/<tspan> for text."
+            )
+        if 'filter' in elem.attrib and elem.attrib['filter'].strip().lower() != 'none':
+            errors.append(
+                f"Forbidden filter='{elem.attrib['filter']}' attribute on <{strip_ns(elem.tag)}>: "
+                "triggers PDF rasterization blurriness."
+            )
+        style_attr = elem.attrib.get('style', '')
+        if style_attr and re.search(r'(?:^|;)\s*filter\s*:\s*(?!none\b)', style_attr, re.IGNORECASE):
+            errors.append(
+                f"Forbidden CSS filter in style attribute on <{strip_ns(elem.tag)}>: "
+                "triggers PDF rasterization blurriness."
+            )
+
+    return errors
+
+
 def check_cjk_font_precedence(svg_content: str) -> List[str]:
-    """Check if font-family has Western-first fonts before CJK fonts, risking SimSun fallback."""
+    """
+    Check font-family compliance with Option B dual-stack contract:
+    English defaults to Arial, Chinese defaults to Noto Sans SC / Noto Sans.
+    Warn if CJK fallback is missing, or if non-Arial Western fonts precede CJK fonts.
+    """
     warnings = []
     ff_matches = re.finditer(r'font-family\s*[:=]\s*["\']?([^;"\'>\n]+)["\']?', svg_content, re.IGNORECASE)
-    western_names = {'segoe ui', 'arial', 'roboto', 'helvetica', 'times new roman', '-apple-system', 'blinkmacsystemfont'}
-    cjk_names = {'noto sans sc', 'microsoft yahei', 'pingfang sc', 'simhei', 'source han sans sc', 'hiragino sans gb'}
-    
+    disallowed_western = {'segoe ui', 'roboto', 'helvetica', 'times new roman', '-apple-system', 'blinkmacsystemfont'}
+    cjk_names = {'noto sans sc', 'noto sans', 'microsoft yahei', 'pingfang sc', 'simhei', 'source han sans sc', 'hiragino sans gb'}
+
     seen = set()
     for m in ff_matches:
         raw_stack = m.group(1).strip()
@@ -344,18 +414,23 @@ def check_cjk_font_precedence(svg_content: str) -> List[str]:
             continue
         seen.add(raw_stack)
         tokens = [t.strip().strip("'\"").lower() for t in raw_stack.split(',')]
-        first_western_idx = -1
+        first_disallowed_idx = -1
         first_cjk_idx = -1
         for idx, t in enumerate(tokens):
-            if any(w in t for w in western_names) and first_western_idx == -1:
-                first_western_idx = idx
+            if any(w in t for w in disallowed_western) and first_disallowed_idx == -1:
+                first_disallowed_idx = idx
             if any(c in t for c in cjk_names) and first_cjk_idx == -1:
                 first_cjk_idx = idx
-        if first_western_idx != -1 and (first_cjk_idx == -1 or first_western_idx < first_cjk_idx):
+
+        if first_cjk_idx == -1:
             warnings.append(
-                f"Western-first font-family '{raw_stack}' detected! "
-                "In Typst/resvg, Western fonts (e.g. Segoe UI) will capture glyph matching and fall back Chinese to SimSun. "
-                "Recommend Scheme B: 'Noto Sans SC', 'Microsoft YaHei', 'PingFang SC', sans-serif."
+                f"Font-family '{raw_stack}' is missing a CJK fallback (e.g. 'Noto Sans SC'). "
+                "Recommend Option B: 'Arial, Noto Sans SC, Noto Sans, sans-serif'."
+            )
+        elif first_disallowed_idx != -1 and first_disallowed_idx < first_cjk_idx:
+            warnings.append(
+                f"Non-Arial Western font in '{raw_stack}' precedes CJK fonts, risking SimSun fallback in Typst/resvg. "
+                "Recommend Option B: 'Arial, Noto Sans SC, Noto Sans, sans-serif'."
             )
     return warnings
 
@@ -412,6 +487,15 @@ def main():
         else:
             print(f"[FAIL] {ratio_msg}", file=sys.stderr)
             overall_success = False
+
+    # 2.1 PDF vector safety gate (intrinsic dimensions & zero-filter purity)
+    pdf_errors = check_pdf_vector_safety(root)
+    if pdf_errors:
+        for err in pdf_errors:
+            print(f"[FAIL] {err}", file=sys.stderr)
+        overall_success = False
+    else:
+        print("[PASS] PDF vector safety check passed (explicit dimensions, zero <filter>/<foreignObject>).")
 
     # 3. Read raw content for color & placeholder checks
     with open(args.svg_file, "r", encoding="utf-8") as f:

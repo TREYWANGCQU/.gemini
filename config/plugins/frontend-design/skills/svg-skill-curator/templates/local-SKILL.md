@@ -20,7 +20,9 @@ Project Vector Visualizer & Diagram Architect (项目专属矢量图生成器)
 `design-tokens.yaml`
 
 - **主色与基底**：基于 `palette` 声明渲染图元与背景。
+- **默认字体契约**：未人工显式指定字体时，统一使用 `Arial, Noto Sans SC, Noto Sans, sans-serif`（英文默认 `Arial`、中文默认 `Noto Sans SC` / `Noto Sans`）。
 - **字阶生理底线**：常规文本 $\text{font-size} \ge 12\text{px}$ 恒成立，严禁硬编码低于 12px 的静态字号。
+- **PDF 矢量嵌入契约**：顶层 `<svg>` 严禁使用百分比宽高（如 `width="100%" height="100%"`），必须声明与 `viewBox="0 0 W H"` 一致的数值 `width="W" height="H"` 与 `preserveAspectRatio="xMidYMid meet"`；严禁使用 `<filter>`（含 `feDropShadow`、`feGaussianBlur`）与 `<foreignObject>`，卡片阴影改用纯矢量偏移半透明 `<rect>` 模拟。
 
 # Spatial Compensation Rules (空间代偿三原则)
 

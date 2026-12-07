@@ -153,22 +153,58 @@
 
 ---
 
-### 8. Western Font Precedence Triggering CJK Fallback to SimSun in Typst / resvg (西文字体置前导致 Typst 异常回退为宋体)
+### 8. Missing CJK Fallback Triggering SimSun in Typst / resvg (缺少中文字体回退导致异常回退宋体)
 
-**Cause:** 在 SVG 中声明复合字体栈时，直接照搬 Web 惯用的 `-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'PingFang SC', sans-serif`。在 Typst / resvg 渲染引擎下，引擎找不到 Apple 字体后立即命中 `Segoe UI` 并将其选定为主字体。但 `Segoe UI` 是纯西文字体、不包含中文字形，引擎只能将中文字符回退至系统底层的宋体（SimSun），导致数字/西文为无衬线、中文突变为宋体，严重割裂。
+**Cause:** 在 SVG 中声明复合字体栈时，照搬 `-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif` 等缺少中文字体回退（或将 `Segoe UI` 等无 CJK 字形字体置前且无 `Noto Sans SC` 兜底）的写法，导致 Typst / resvg 渲染引擎将中文字符错误回退至系统底层的宋体（SimSun），造成中西文视觉割裂。
 
-**Solution:** 严格执行**方案B（中文字体前置锁定）**，将兼具完整中西文字形的系统无衬线字体（思源黑体、微软雅黑）放在第一顺位，严禁西文字体排在中文字体之前：
+**Solution:** 未人工显式指定字体时，统一采用默认双栈契约：**英文默认 `Arial`，中文默认 `Noto Sans SC` / `Noto Sans`**（`Arial, Noto Sans SC, Noto Sans, sans-serif`），严禁使用 `Segoe UI` / `Roboto` / `-apple-system` 置前或遗漏 `Noto Sans SC`。
 
 ```xml
-<!-- ❌ BAD — 纯西文字体 Segoe UI 排在前列，触发 Typst 中文宋体回退 -->
-<text font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'PingFang SC', sans-serif">
+<!-- ❌ BAD — Segoe UI 置前或缺少 Noto Sans SC 回退，触发中文宋体回退 -->
+<text font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif">
   数智路桥维护管养平台
 </text>
 
-<!-- ✅ GOOD — 方案B：思源黑体与微软雅黑前置锁定，中西文无缝现代呈现 -->
-<text font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif">
-  数智路桥维护管养平台
+<!-- ✅ GOOD — 默认双栈契约：英文 Arial + 中文 Noto Sans SC / Noto Sans -->
+<text font-family="Arial, Noto Sans SC, Noto Sans, sans-serif">
+  数智路桥维护管养平台 Platform v2.0
 </text>
+```
+
+---
+
+### 9. Percentage Root Dimensions Causing Horizontal Stretch in PDF (根节点百分比宽高导致插入 PDF 后左右拉伸)
+
+**Cause:** 顶层 `<svg>` 使用 `width="100%" height="100%"` 时，SVG 丧失固有物理宽高比（Intrinsic Size）。当插入 Typst、LaTeX、Word 或 HTML-to-PDF 容器时，若宿主容器比例与 `viewBox` 不一致，或部分转换器回退默认 `300×150` 视口，图形会发生水平拉伸或比例畸变。
+
+**Solution:** 顶层 `<svg>` 必须显式声明与 `viewBox="0 0 W H"` 严格一致的数值 `width="W" height="H"` 与 `preserveAspectRatio="xMidYMid meet"`；在 Typst/Word 等宿主引用时仅约束单边尺寸（如 `#image("diagram.svg", width: 100%)`）。
+
+```xml
+<!-- ❌ BAD — 百分比宽高，插入 PDF 易被拉伸或回退 300x150 -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" width="100%" height="100%">
+
+<!-- ✅ GOOD — 固有数值尺寸与 viewBox 严格对齐并锁定等比缩放 -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" width="1200" height="800" preserveAspectRatio="xMidYMid meet">
+```
+
+---
+
+### 10. SVG `<filter>` / `<foreignObject>` Triggering Rasterization Blurriness in PDF (滤镜导致 PDF 强制栅格化模糊)
+
+**Cause:** PDF 矢量流不支持 `<feDropShadow>`、`<feGaussianBlur>` 等 SVG 滤镜。Typst（`resvg`/`svg2pdf`）、CairoSVG、LibreOffice 等转换器遇到 `<filter>` 或 `<foreignObject>` 时，会强制将对应子树或整图降级栅格化为低 DPI 位图（通常 72~96 DPI），导致文字和边框在 PDF 缩放或打印时发虚模糊。
+
+**Solution:** 严禁在 SVG 中使用 `<filter>`、`filter="url(...)"` 及 `<foreignObject>`。卡片立体感改用纯矢量偏移半透明 `<rect>` 或双层描边实现，保证 100% 纯矢量锐利输出。
+
+```xml
+<!-- ❌ BAD — 使用 feDropShadow 滤镜，触发 PDF 引擎栅格化模糊 -->
+<defs>
+  <filter id="card-shadow"><feDropShadow dx="0" dy="4" stdDeviation="6" /></filter>
+</defs>
+<rect width="320" height="180" rx="8" fill="#1e293b" filter="url(#card-shadow)" />
+
+<!-- ✅ GOOD — 纯矢量偏移半透明矩形模拟投影，零栅格化 -->
+<rect x="4" y="6" width="320" height="180" rx="8" fill="#000000" fill-opacity="0.18" />
+<rect width="320" height="180" rx="8" fill="#1e293b" stroke="#334155" stroke-width="1.5" />
 ```
 
 ## Limits
@@ -181,6 +217,8 @@
 | **CJK / 全角字宽估算系数** | $1.0 \times \text{FontSize}$ | $1.0 \times \text{FontSize}$ | 中文字符、全角标点 |
 | **ASCII / 半角字宽估算系数** | $0.5 \sim 0.6 \times \text{FontSize}$ | $0.55 \times \text{FontSize}$ | 英文大小写、数字及半角符号 |
 | **容器水平最小内边距** | $\ge 8\text{px}$ | $12\text{px} \sim 16\text{px}$ | 防止文字贴紧外边框 |
+| **固有尺寸与等比锚点** | 禁止 `%` 宽高 | `width="W" height="H" preserveAspectRatio="xMidYMid meet"` | 与 `viewBox="0 0 W H"` 严格一致，防 PDF 拉伸 |
+| **矢量纯净度** | 0 个 `<filter>` / `<foreignObject>` | 纯矢量偏移矩形模拟阴影 | 严禁 `feDropShadow`/`feGaussianBlur`，防 PDF 栅格化模糊 |
 | **顶层 viewBox 纵横比** | — | `16:9` (大屏/PPT) 或 `4:3` | 优先保证通用屏幕完整展现 |
 
 ---

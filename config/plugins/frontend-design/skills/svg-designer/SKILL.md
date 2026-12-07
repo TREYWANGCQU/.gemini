@@ -19,7 +19,10 @@ Vector Typography Engine & Layout Solver (运行时矢量排版引擎与质检�
 
 - **字阶生理底线**：常规文本禁止声明任何低于 $12\text{px}$ 的字号（包括属性、内联样式与 `<style>` 选择器）。
 - **空间代偿优先律**：空间受限时，严禁通过压缩字号（如 8px~10px）来避免溢出，必须依序执行：文本精炼 $\to$ `<tspan>` 显式折行 $\to$ 容器与画布几何级联外扩。
-- **CJK 字体前置锁定律 (方案B)**：针对中文排版，严禁将纯西文字体（如 `Segoe UI`, `Arial`, `Roboto`）排在首位；统一声明方案B字体契约：`font-family: "Noto Sans SC", "Microsoft YaHei", "PingFang SC", sans-serif;`，杜绝桌面/印刷排版引擎（如 Typst / resvg）因缺失中文字形而将中文错误降级回退为宋体（SimSun）。
+- **默认中西文双栈字体契约**：在未人工显式指定字体时，统一声明 `font-family: "Arial", "Noto Sans SC", "Noto Sans", sans-serif;`（英文默认 `Arial`、中文默认 `Noto Sans SC` / `Noto Sans`）；严禁缺失 `Noto Sans SC` / `Noto Sans` 等中文字体回退，或使用 `Segoe UI` / `Roboto` / `-apple-system` 置前导致印刷引擎回退宋体（SimSun）。
+- **PDF / 印刷矢量嵌入契约（防拉伸与防模糊）**：
+  - **固有尺寸锁定**：顶层 `<svg>` 严禁使用百分比 `width="100%" height="100%"`，必须声明与 `viewBox="0 0 W H"` 严格一致的数值 `width="W" height="H"` 及 `preserveAspectRatio="xMidYMid meet"`，并在 PDF/Typst 宿主插入时仅约束单边尺寸（如 `width: 100%`、`height: auto`）。
+  - **零滤镜纯矢量**：严禁使用 `<filter>`（如 `<feDropShadow>`、`<feGaussianBlur>`）、`filter="url(...)"` 属性与 `<foreignObject>`，杜绝 PDF 引擎强制降级栅格化引发的模糊；卡片投影改用纯矢量偏移半透明 `<rect>` 或双层描边替代。
 - **纯净通用领域**：严禁在全局技能中硬编码具体项目的私有色板或专有图标；项目特化参数必须解耦至各项目的 `design-tokens.yaml`。
 - **排他性质量门禁**：质检拦截必须基于真实 XML DOM 解析树（`scripts/validate_svg.py`），严禁使用单行正则粗暴替代。
 
@@ -97,32 +100,30 @@ flowchart TD
 
 ```xml
 <!-- relative/path/to/diagram.svg -->
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" width="100%" height="100%">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 800" width="1200" height="800" preserveAspectRatio="xMidYMid meet">
   <defs>
-    <!-- 全局渐变与滤镜资产 -->
+    <!-- 全局渐变资产（禁止使用 <filter> 防止 PDF 栅格化模糊） -->
     <linearGradient id="primary-grad" x1="0%" y1="0%" x2="100%" y2="100%">
       <stop offset="0%" stop-color="#1e3a8a" />
       <stop offset="100%" stop-color="#3b82f6" />
     </linearGradient>
-    <filter id="card-shadow" x="-5%" y="-5%" width="110%" height="110%">
-      <feDropShadow dx="0" dy="4" stdDeviation="6" flood-color="#000000" flood-opacity="0.15" />
-    </filter>
   </defs>
 
   <!-- 背景层 -->
-  <rect width="100%" height="100%" fill="#0f172a" />
+  <rect width="1200" height="800" fill="#0f172a" />
 
-  <!-- 容器卡片示例 (标准 14px 正文，显式折行与外延) -->
+  <!-- 容器卡片示例 (标准 14px 正文，纯矢量偏移阴影，显式折行与外延) -->
   <g id="layer-container" transform="translate(60, 100)">
-    <rect width="320" height="180" rx="8" fill="#1e293b" stroke="#334155" stroke-width="1.5" filter="url(#card-shadow)" />
+    <rect x="4" y="6" width="320" height="180" rx="8" fill="#000000" fill-opacity="0.18" />
+    <rect width="320" height="180" rx="8" fill="#1e293b" stroke="#334155" stroke-width="1.5" />
     
     <!-- 卡片标题: 16px Medium -->
-    <text x="24" y="36" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="16" font-weight="600" fill="#f8fafc">
+    <text x="24" y="36" font-family="Arial, Noto Sans SC, Noto Sans, sans-serif" font-size="16" font-weight="600" fill="#f8fafc">
       数据接入网关服务
     </text>
 
     <!-- 说明文本: 12px Floor，多行显式折行 -->
-    <text x="24" y="70" font-family="Noto Sans SC, Microsoft YaHei, PingFang SC, sans-serif" font-size="12" fill="#94a3b8">
+    <text x="24" y="70" font-family="Arial, Noto Sans SC, Noto Sans, sans-serif" font-size="12" fill="#94a3b8">
       <tspan x="24">支持多种工业协议（MQTT / OPC-UA /</tspan>
       <tspan x="24" dy="1.35em">Modbus）的高吞吐异步接入与协议解包，</tspan>
       <tspan x="24" dy="1.35em">保障下位机毫秒级时序数据精准同步。</tspan>

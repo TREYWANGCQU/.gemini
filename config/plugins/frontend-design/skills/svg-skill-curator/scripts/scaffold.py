@@ -9,6 +9,7 @@ import os
 import sys
 import shutil
 import argparse
+import hashlib
 import json
 import re
 from typing import List, Dict, Optional
@@ -167,6 +168,11 @@ def cmd_audit(args):
                 drift_count += 1
             else:
                 print("  [PASS] SKILL.md references 12px typography floor.")
+            if "preserveAspectRatio" not in c or "<filter>" not in c:
+                print("  [WARN] SKILL.md is missing PDF vector safety rules (preserveAspectRatio / zero-<filter>).")
+                drift_count += 1
+            else:
+                print("  [PASS] SKILL.md references PDF vector safety rules.")
 
         # Check 2: design-tokens.yaml (scoped to typography section)
         tokens_yaml = os.path.join(s_dir, "design-tokens.yaml")
@@ -191,6 +197,15 @@ def cmd_audit(args):
         if not os.path.exists(val_py):
             print("  [FAIL] Missing scripts/validate.py quality gate.")
             drift_count += 1
+        elif os.path.exists(GLOBAL_VALIDATOR_PATH):
+            with open(val_py, "rb") as f_local, open(GLOBAL_VALIDATOR_PATH, "rb") as f_global:
+                local_hash = hashlib.sha256(f_local.read()).hexdigest()
+                global_hash = hashlib.sha256(f_global.read()).hexdigest()
+            if local_hash != global_hash:
+                print("  [DRIFT] scripts/validate.py differs from global svg-designer/scripts/validate_svg.py.")
+                drift_count += 1
+            else:
+                print("  [PASS] scripts/validate.py matches global validator.")
         else:
             print("  [PASS] scripts/validate.py is present.")
 

@@ -99,6 +99,8 @@ SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 | **局部技能安装路径** | `.agents/skills/<name>/` | 基于项目根目录相对路径 | 纳入项目 Git 版本控制 |
 | **设计变量物理格式** | 纯静态 YAML / JSON | `design-tokens.yaml` | 严禁包含内嵌脚本或执行代码 |
 | **默认最小字阶常量** | $\ge 12\text{px}$ | `floor: "12px"` | 模板中严禁提供 `< 12px` 的默认参数 |
+| **PDF 矢量嵌入契约** | 禁止 `%` 宽高与 `<filter>` | `width="W" height="H" preserveAspectRatio="xMidYMid meet"` | 防止插入 PDF 后左右拉伸或强制栅格化模糊 |
+| **默认字体双栈** | 英文 `Arial` + 中文 `Noto Sans SC` | `"Arial", "Noto Sans SC", "Noto Sans", sans-serif` | 未人工显式指定字体时的统一默认值 |
 | **支持画布比例预设** | `16:9`, `4:3`, `1:1`, `21:9` | 默认推荐 `16:9` (1200x675 或 1920x1080) | 满足大屏与汇报投影标准 |
 
 ---
