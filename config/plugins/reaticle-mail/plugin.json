@@ -1,0 +1,12 @@
+{
+  "$schema": "https://antigravity.google/schemas/v1/plugin.json",
+  "name": "reaticle-mail",
+  "displayName": "Reaticle Mail",
+  "version": "1.0.0",
+  "description": "Personal domain email (@reaticle.com) and Gmail workflow: read/search via gmail skill, draft with CQCRED/CQU signatures, enforce HITL confirmation, and send via Mailgun MCP.",
+  "suggestedPrompts": [
+    "检查收件箱中来自 @reaticle.com 的最新未读邮件并摘要",
+    "使用 CQCRED 签名草拟一封商务回复邮件并预览确认",
+    "使用 CQU 签名通过 y.wang@reaticle.com 发送学术邮件"
+  ]
+}
