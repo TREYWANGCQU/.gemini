@@ -37,15 +37,19 @@ DEFAULT_IGNORED_DIRS = {
     ".idea",
     ".vscode",
     ".gemini",
+    "vendor",
+    "coverage",
+    ".tox",
+    ".cache",
+}
+
+# Runtime directories specific to ~/.copilot root (applied only at root level when scanning .copilot)
+COPILOT_RUNTIME_IGNORED_DIRS = {
     "session-state",
     "chats",
     "logs",
     "ide",
     "installed-plugins",
-    "vendor",
-    "coverage",
-    ".tox",
-    ".cache",
 }
 
 DEFAULT_IGNORED_FILES = {
@@ -194,7 +198,15 @@ def load_gitignore_rules(root_dir):
     return rules
 
 
-def is_ignored(name, is_dir, custom_rules=None, no_ignore=False, include_hidden=False, rel_path=None):
+def is_ignored(
+    name,
+    is_dir,
+    custom_rules=None,
+    no_ignore=False,
+    include_hidden=False,
+    rel_path=None,
+    extra_ignored_root_dirs=None,
+):
     """Determine if a file or directory should be ignored."""
     if no_ignore:
         return False
@@ -207,6 +219,11 @@ def is_ignored(name, is_dir, custom_rules=None, no_ignore=False, include_hidden=
 
     if is_dir and name in DEFAULT_IGNORED_DIRS:
         return True
+
+    if is_dir and extra_ignored_root_dirs:
+        norm_rel_dir = (rel_path or name).replace("\\", "/")
+        if norm_rel_dir in extra_ignored_root_dirs:
+            return True
 
     for pattern in DEFAULT_IGNORED_FILES:
         if fnmatch.fnmatch(name, pattern):
@@ -241,6 +258,11 @@ def scan_tree(root_dir, max_depth=3, max_files_per_dir=20, max_total_entries=150
     """Scan directory hierarchy and collect structured nodes and stats."""
     root_path = os.path.abspath(root_dir)
     gitignore_patterns = load_gitignore_rules(root_path) if not no_ignore else []
+    extra_ignored_root_dirs = (
+        COPILOT_RUNTIME_IGNORED_DIRS
+        if os.path.basename(root_path).lower() == ".copilot"
+        else None
+    )
 
     stats = {
         "root_path": root_path.replace("\\", "/"),
@@ -280,6 +302,7 @@ def scan_tree(root_dir, max_depth=3, max_files_per_dir=20, max_total_entries=150
                     no_ignore,
                     include_hidden,
                     rel_path=rel_entry_path,
+                    extra_ignored_root_dirs=extra_ignored_root_dirs,
                 ):
                     if is_directory:
                         stats["pruned_dirs_count"] += 1

@@ -13,8 +13,8 @@
       "target_sha256": "01e594da5f097913de463a90be58aa9e69e98cfdfc59cfa190c619e70d19a3bd"
     },
     "collector/scripts/preview_tree.py": {
-      "source_sha256": "734df421623ea0a0841c7ef3273c05fa28491192afff52547d9e8fc13943fd8c",
-      "target_sha256": "fd3f660b7179d0b2a6b291b833d631cef0ed21c70444f11407bfe82ef3d9ac73"
+      "source_sha256": "eee2f4998f90d89f91f911fff1c6e4b5a2b45ee3c85ecc4be0f604df66a9121c",
+      "target_sha256": "c58a85bdeb9ae8773bc5a2066d17b8fdcafd7d0ee3e2ca1e3426c43749ea3643"
     },
     "researcher/SKILL.md": {
       "source_sha256": "cba79d754e236f572d9ff9c0f12caab546df8ba4b723d421a7277146c5081123",
