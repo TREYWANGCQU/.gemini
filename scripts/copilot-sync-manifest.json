@@ -1,0 +1,32 @@
+{
+  "files": {
+    "analyzer/SKILL.md": {
+      "source_sha256": "fbf4d79939e1ce410a206ab0879bb0eeedc163c49330092fbe5a37ae6d1ac8e7",
+      "target_sha256": "07015f9f45c39799a63ee068d79ef5951478c4fca10b78832656772dd37d4a77"
+    },
+    "builder/SKILL.md": {
+      "source_sha256": "8c11e056b6d196d93bb2773ad00b8c735e0a1ffa35ec00c49f49ec69aab51ea1",
+      "target_sha256": "b679e2928e971d919a99fe4a79f283a147e3bcbfde40ce2651a98aaa2b352c69"
+    },
+    "collector/SKILL.md": {
+      "source_sha256": "7f358125c62d49f3ea15a3e0dc9cedb24fcf0beab60a12f54cfca321c6cb1c68",
+      "target_sha256": "01e594da5f097913de463a90be58aa9e69e98cfdfc59cfa190c619e70d19a3bd"
+    },
+    "collector/scripts/preview_tree.py": {
+      "source_sha256": "734df421623ea0a0841c7ef3273c05fa28491192afff52547d9e8fc13943fd8c",
+      "target_sha256": "fd3f660b7179d0b2a6b291b833d631cef0ed21c70444f11407bfe82ef3d9ac73"
+    },
+    "researcher/SKILL.md": {
+      "source_sha256": "cba79d754e236f572d9ff9c0f12caab546df8ba4b723d421a7277146c5081123",
+      "target_sha256": "54e82756c48a6d3efbf70561abfc30ee0bea6b5fc0d07fedfc3cce8ad7b677b1"
+    },
+    "reviewer/SKILL.md": {
+      "source_sha256": "7d6082508f2e17978ff715d173c80b0ac67578af122598ef015599ffd16c52dc",
+      "target_sha256": "31a00f957f92a505beabf552e2417b594525ffd7c77dfb3d1a15097d61ec2bb9"
+    },
+    "verifier/SKILL.md": {
+      "source_sha256": "69a0be21d85ea7d89aac46297b3a944ce41c0afeb042dd9a96242059f3a4740d",
+      "target_sha256": "b4dcd90756034e0b63c2df07d2347aec314d643b649995b9400c834022c8f87a"
+    }
+  }
+}

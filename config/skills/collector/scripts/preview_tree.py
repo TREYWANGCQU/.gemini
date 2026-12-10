@@ -8,6 +8,7 @@ Engineered for /collector to enforce Preview-First context gathering and prevent
 
 import os
 import sys
+import re
 import argparse
 import json
 import fnmatch
@@ -36,6 +37,11 @@ DEFAULT_IGNORED_DIRS = {
     ".idea",
     ".vscode",
     ".gemini",
+    "session-state",
+    "chats",
+    "logs",
+    "ide",
+    "installed-plugins",
     "vendor",
     "coverage",
     ".tox",
@@ -104,26 +110,91 @@ KEY_ASSET_PATTERNS = {
 }
 
 
+def _compile_gitignore_glob(pattern):
+    """Convert a gitignore glob pattern into a compiled regex (where * does not cross /)."""
+    parts = ["^"]
+    i = 0
+    n = len(pattern)
+    while i < n:
+        ch = pattern[i]
+        if ch == "*":
+            if i + 1 < n and pattern[i + 1] == "*":
+                if i + 2 < n and pattern[i + 2] == "/":
+                    parts.append("(?:.+/)?")
+                    i += 3
+                    continue
+                parts.append(".*")
+                i += 2
+                continue
+            parts.append("[^/]*")
+        elif ch == "?":
+            parts.append("[^/]")
+        elif ch == "[":
+            j = i + 1
+            if j < n and pattern[j] == "!":
+                j += 1
+            if j < n and pattern[j] == "]":
+                j += 1
+            while j < n and pattern[j] != "]":
+                j += 1
+            if j >= n:
+                parts.append(re.escape(ch))
+            else:
+                stuff = pattern[i + 1 : j].replace("\\", "\\\\")
+                if stuff.startswith("!"):
+                    stuff = "^" + stuff[1:]
+                elif stuff.startswith("^"):
+                    stuff = "\\" + stuff
+                parts.append(f"[{stuff}]")
+                i = j
+        else:
+            parts.append(re.escape(ch))
+        i += 1
+    parts.append("$")
+    return re.compile("".join(parts))
+
+
 def load_gitignore_rules(root_dir):
-    """Load ignore patterns from root .gitignore if available."""
-    patterns = []
+    """Load ordered ignore/negation rules from root .gitignore if available."""
+    rules = []
     gitignore_path = os.path.join(root_dir, ".gitignore")
     if os.path.isfile(gitignore_path):
         try:
             with open(gitignore_path, "r", encoding="utf-8", errors="ignore") as f:
-                for line in f:
-                    line = line.strip()
-                    if line and not line.startswith("#"):
-                        # Normalize trailing slash
-                        if line.endswith("/"):
-                            line = line[:-1]
-                        patterns.append(line)
+                for raw_line in f:
+                    line = raw_line.rstrip("\r\n").strip()
+                    if not line or line.startswith("#"):
+                        continue
+
+                    negated = False
+                    if line.startswith("!"):
+                        negated = True
+                        line = line[1:]
+                    elif line.startswith("\\#") or line.startswith("\\!"):
+                        line = line[1:]
+
+                    dir_only = line.endswith("/")
+                    if dir_only:
+                        line = line[:-1]
+
+                    if not line:
+                        continue
+
+                    anchored = line.startswith("/") or ("/" in line)
+                    if line.startswith("/"):
+                        line = line[1:]
+
+                    try:
+                        regex = _compile_gitignore_glob(line)
+                        rules.append((negated, dir_only, anchored, regex))
+                    except re.error:
+                        continue
         except OSError:
             pass
-    return patterns
+    return rules
 
 
-def is_ignored(name, is_dir, custom_patterns=None, no_ignore=False, include_hidden=False):
+def is_ignored(name, is_dir, custom_rules=None, no_ignore=False, include_hidden=False, rel_path=None):
     """Determine if a file or directory should be ignored."""
     if no_ignore:
         return False
@@ -141,10 +212,17 @@ def is_ignored(name, is_dir, custom_patterns=None, no_ignore=False, include_hidd
         if fnmatch.fnmatch(name, pattern):
             return True
 
-    if custom_patterns:
-        for pat in custom_patterns:
-            if fnmatch.fnmatch(name, pat) or fnmatch.fnmatch(f"/{name}", pat):
-                return True
+    if custom_rules:
+        norm_rel = (rel_path or name).replace("\\", "/")
+        ignored = False
+        for negated, dir_only, anchored, regex in custom_rules:
+            if dir_only and not is_dir:
+                continue
+            target = norm_rel if anchored else name
+            if regex.match(target):
+                ignored = not negated
+        if ignored:
+            return True
 
     return False
 
@@ -194,7 +272,15 @@ def scan_tree(root_dir, max_depth=3, max_files_per_dir=20, max_total_entries=150
                 except OSError:
                     continue
 
-                if is_ignored(name, is_directory, gitignore_patterns, no_ignore, include_hidden):
+                rel_entry_path = os.path.relpath(entry.path, root_path).replace("\\", "/")
+                if is_ignored(
+                    name,
+                    is_directory,
+                    gitignore_patterns,
+                    no_ignore,
+                    include_hidden,
+                    rel_path=rel_entry_path,
+                ):
                     if is_directory:
                         stats["pruned_dirs_count"] += 1
                     continue

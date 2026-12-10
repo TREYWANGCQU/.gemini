@@ -44,7 +44,9 @@ Does output satisfy original request?
 
 Any unnecessary modifications?
 
+<!-- agy-only:start -->
 - **Parallel Write-Lock Merge Audit (并行写锁合流审计)**: 凡涉及 `run_workflow` 或 `/teamwork` 多工作区（`workspace="share"`）合流交付，必须核验各分支 `git diff --name-only` 是否严格落于 Plan 声明的独占文件写域（Write-Lock Scope）内；任何越界修改均标记为 `L2` 阻断合流。
+<!-- agy-only:end -->
 
 ## Architecture Compliance
 
@@ -110,11 +112,13 @@ FAIL
 
 ## MERGE_DECISION
 
+<!-- agy-only:start -->
 # Post-Review Learning Recommendation (/learn)
 
 - **Platform Boundary**: Slash commands like `/learn` belong to user-facing shortcuts in the chat UI. Agents cannot execute them automatically.
 - **High-Threshold Anti-Bloat Constraint**: Strictly prohibit triggering indiscriminate `/learn` recommendations for routine deliverables, avoiding rule bloat, overfitting, and perpetual base-token overhead.
 - **Recommendation Trigger**: Only when the review or micro-verification surfaces a major technical anti-pattern, underlying environment incompatibility/gotcha, or a critical user correction with proven cross-session value, attach a lightweight recommendation at the end of the review report:
   `> 💡 提示：本次交付捕获了具备跨会话通用价值的技术暗坑/约束，如有需要可手动执行 `/learn` 固化为确定性规则。`
+<!-- agy-only:end -->
 
 
