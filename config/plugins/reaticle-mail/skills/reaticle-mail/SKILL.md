@@ -13,14 +13,20 @@ description: >-
 ## 1. Channel Routing Policy
 
 - **Inbound (Read / Search / Thread Inspection)**: Always use the `gmail` skill (`gmail readonly search`, `gmail readonly read`, etc.) to inspect incoming emails—including messages sent to `@reaticle.com` and forwarded via Cloudflare Email Routing.
-- **Outbound (Default = Mailgun)**: Unless the user explicitly requests sending via Gmail, always send via the `mailgun` MCP tool `post-v3-domain-messages`:
+- **Outbound (Default = Mailgun, No Attachments)**: Unless the user explicitly requests sending via Gmail, send emails without local attachments via the `mailgun` MCP tool `post-v3-domain-messages`:
   - `domain_name`: `"reaticle.com"`
   - `from`: `"y.wang@reaticle.com"` (default; replace prefix only if the user explicitly specifies another `@reaticle.com` address)
   - `to`: array of recipient email strings (and optional `cc` / `bcc` arrays)
   - `subject`: string (preserve `Re: ...` for replies)
   - `text` / `html`: formatted body with selected signature
   - Threading headers for replies: pass `In-Reply-To` and `References` (per `post-v3-domain-messages` schema header parameter `h_X-My-Header`, e.g., `h:In-Reply-To=<msg-id>`).
-- **Outbound (Explicit Override = Gmail)**: Only when the user explicitly states to send via Gmail (e.g., "用 Gmail 发"), use the `gmail` skill (`mutate send` / `mutate reply`).
+- **Outbound (Default = Mailgun, With Local Attachments)**: `post-v3-domain-messages` MCP does **not** read local files or encode `multipart/form-data` binary payloads (passing local paths silently drops attachments). When sending local attachments via Mailgun, use `scripts/send_mailgun_attachment.py` (stdlib Python, UTF-8 safe):
+  1. Write multiline/non-ASCII bodies to temporary UTF-8 files in the conversation `scratch/` directory (`--text-file`, `--html-file`).
+  2. Run `python <SKILL_DIR>/scripts/send_mailgun_attachment.py --dry-run ...` inside the sandbox to verify attachment paths, byte sizes, and total payload.
+  3. Complete the **Mandatory Human Confirmation Gate (HITL)** below.
+  4. After confirmation, execute without `--dry-run` using `BypassSandbox: true` (requires reading `MAILGUN_API_KEY` / `Authorization` from `mcp_config.json` and outbound HTTPS to `api.mailgun.net`).
+  5. Verify delivery and `attachments` / `message.size` via `mailgun` MCP `post-v1-analytics-logs`, then delete temporary `scratch/` body files.
+- **Outbound (Explicit Override = Gmail)**: Only when the user explicitly states to send via Gmail (e.g., "用 Gmail 发"), use the `gmail` skill (`mutate send` / `mutate send-with-attachment` / `mutate reply`).
 
 ## 2. Execution Workflow
 
