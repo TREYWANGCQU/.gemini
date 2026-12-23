@@ -5,7 +5,10 @@
 /antigravity/
 /antigravity-ide/
 /antigravity-browser-profile/
-
+config/remote_plugin_sync_state.json
+config/.remote_plugin_sync_state.lock
+config/sidecars/
+config/plugins/chrome-devtools-plugin
 # ==========================================
 # 外部导入插件与根目录通用技能库
 # （保留 config/skills/ 下的自建技能）
